@@ -5,7 +5,7 @@ mainApp = function(){
 		walkingSprite : "walking.png"
 	};
 
-	var version = "0.0.1";
+	var version = "0.0.2";
 	var canvas = document.getElementById("main-canvas");
 	var context = canvas.getContext("2d");
 
@@ -19,11 +19,14 @@ mainApp = function(){
 }();
 
 var rene;
+var village;
 var init = function(){
 	rene = new Character("images/walking.png");
 	rene.posX = mainApp.canvas.width / 2 ;
 	rene.posY = mainApp.canvas.height / 2 ;
+	village = new Village();
 	keyboardController.init();
+	cvBanner.init();
 }();
 
 
@@ -31,19 +34,20 @@ var dir = 0;
 var lastCall = 0;
 var fpsNode = document.getElementById("fps");
 var frameCount = 0;
+var currentHouse = null;
 var mainloop = function(timestamp) {
-        
+
         var delta = (timestamp / 1000) - lastCall;
 		lastCall = timestamp / 1000;
-		
+
 		if(frameCount % 60 == 0) fpsNode.innerHTML = "FPS: " + (1/delta).toFixed(2);
         rene.state = keyboardController.keypressed;
 
-        if(keyboardController.keydown){
-        	//charRenderer.frames = charRenderer.frames % charRenderer.frames_total;
-        	//console.log(charRenderer.frames);
-        	mainApp.context.clearRect(0, 0, mainApp.canvas.width, mainApp.canvas.height);
-        }
+        // Always clear and redraw everything
+        mainApp.context.clearRect(0, 0, mainApp.canvas.width, mainApp.canvas.height);
+
+        // Draw village first (background)
+        village.draw(mainApp.context, mainApp.canvas.width, mainApp.canvas.height);
 
         if(rene.state === "LEFT" && keyboardController.keydown){
         	rene.posX-=5;
@@ -61,11 +65,27 @@ var mainloop = function(timestamp) {
         	rene.posY-=5;
         }
 
-        
+        // Keep character within canvas bounds
+        if(rene.posX < 0) rene.posX = 0;
+        if(rene.posX > mainApp.canvas.width - rene.width) rene.posX = mainApp.canvas.width - rene.width;
+        if(rene.posY < 0) rene.posY = 0;
+        if(rene.posY > mainApp.canvas.height - rene.height) rene.posY = mainApp.canvas.height - rene.height;
+
+        // Check collision with houses
+        var collidingHouse = village.checkHouseCollisions(rene);
+        if(collidingHouse && collidingHouse !== currentHouse){
+        	currentHouse = collidingHouse;
+        	cvBanner.show(collidingHouse);
+        } else if(!collidingHouse && currentHouse){
+        	currentHouse = null;
+        	// Don't auto-hide banner, let user close it
+        }
+
+        // Draw character
         charRenderer.render(mainApp.context, rene);
 
         if(keyboardController.keydown && frameCount % 10 == 0){
-        	
+
         	//movimiento oscilatorio entre los frames
         	if(charRenderer.frames < charRenderer.frames_total && dir==0)
         	{
